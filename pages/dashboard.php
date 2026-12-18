@@ -119,6 +119,24 @@ for ($i = 6; $i >= 0; $i--) {
 
 $has_productivity_activity = array_sum($productivity_data) > 0;
 
+// Tag Workload Summary for Dashboard
+$dash_tag_summary = [];
+try {
+    $stmtTagSum = $pdo->prepare("
+        SELECT 
+            COALESCE(NULLIF(TRIM(tag), ''), 'Tanpa Tag') AS tag_name,
+            COUNT(*) AS total_cnt,
+            SUM(CASE WHEN status = 'done' OR completed = 1 THEN 1 ELSE 0 END) AS done_cnt
+        FROM todos
+        WHERE user_id = ?
+        GROUP BY tag_name
+        ORDER BY total_cnt DESC
+        LIMIT 6
+    ");
+    $stmtTagSum->execute([$user_id]);
+    $dash_tag_summary = $stmtTagSum->fetchAll(PDO::FETCH_ASSOC);
+} catch (\Throwable $e) {}
+
 // Helper relative time
 if (!function_exists('dashTimeAgo')) {
     function dashTimeAgo($datetime) {
@@ -680,6 +698,44 @@ if (!function_exists('formatActivityAction')) {
                         <span class="text-[10px] text-slate-400 mt-0.5">Berkas</span>
                     </a>
                 </div>
+            </div>
+
+            <!-- 2.5 Beban Kerja & Progres per Tag -->
+            <div class="glass-surface overflow-hidden">
+                <div class="d-section-head">
+                    <div class="flex items-center gap-2">
+                        <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Progres per Tag</h3>
+                    </div>
+                    <a href="<?php echo route('projects'); ?>" class="text-xs font-bold text-[#1E5CE6] hover:text-[#1749B8]">Buka Kanban &rarr;</a>
+                </div>
+                <?php if (empty($dash_tag_summary)): ?>
+                <div class="p-6 text-center">
+                    <p class="text-slate-500 dark:text-slate-400 text-xs font-semibold">Belum ada tugas yang dikelompokkan dengan tag.</p>
+                </div>
+                <?php else: ?>
+                <div class="p-4 space-y-3">
+                    <?php foreach ($dash_tag_summary as $ts):
+                        $tTotal = (int)$ts['total_cnt'];
+                        $tDone  = (int)$ts['done_cnt'];
+                        $tPct   = $tTotal > 0 ? round(($tDone / $tTotal) * 100) : 0;
+                        $isFull = ($tTotal > 0 && $tDone === $tTotal);
+                    ?>
+                    <a href="<?php echo route('projects'); ?>" class="block p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 hover:bg-blue-50/50 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 transition-all group">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 group-hover:text-[#1E5CE6] dark:group-hover:text-blue-400 truncate">
+                                <?php echo $ts['tag_name'] === 'Tanpa Tag' ? 'Tanpa Tag' : '# ' . htmlspecialchars($ts['tag_name']); ?>
+                            </span>
+                            <span class="text-[11px] font-bold font-mono <?php echo $isFull ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'; ?> shrink-0">
+                                <?php echo $tDone; ?>/<?php echo $tTotal; ?> (<?php echo $tPct; ?>%)
+                            </span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-200/80 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div class="h-full rounded-full transition-all duration-500 <?php echo $isFull ? 'bg-emerald-500' : 'bg-[#1E5CE6]'; ?>" style="width: <?php echo $tPct; ?>%;"></div>
+                        </div>
+                    </a>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
             </div>
 
             <!-- 3. Recent Docs (With Specific File Type Icons) -->
