@@ -1324,7 +1324,7 @@ function closeShortcutsModal() {
 const cleanRoutes = [
     'dashboard', 'calendar', 'notes', 'documents', 'dokumen',
     'projects', 'kanban', 'activities', 'settings', 'profile',
-    'reset-password', 'admin', 'pengguna', 'backup', 'cache'
+    'reset-password', 'admin', 'pengguna', 'backup', 'cache', 'optimasi-cache'
 ];
 
 function isNavigableLink(link) {
@@ -1361,6 +1361,7 @@ function updateNavActive(targetUrl) {
                 if (seg === 'dokumen') page = 'documents';
                 else if (seg === 'kanban') page = 'projects';
                 else if (seg === 'pengguna') page = 'admin';
+                else if (seg === 'optimasi-cache') page = 'cache';
                 else page = seg;
             }
         }

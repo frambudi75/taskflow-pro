@@ -79,7 +79,7 @@ function route($page) {
         'reset-password' => 'reset-password',
         'admin' => 'admin',
         'backup' => 'backup',
-        'cache' => 'cache',
+        'cache' => 'optimasi-cache',
         'notif-harian' => 'notif-harian',
         'logout' => 'logout'
     ];

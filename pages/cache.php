@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clear_db_cache'])) {
 
 // Get cache statistics
 $cache_dir = __DIR__ . '/../cache';
-$cache_files = file_exists($cache_dir) ? glob($cache_dir . '/*.cache') : [];
+$cache_files = is_dir($cache_dir) ? (glob($cache_dir . '/*.cache') ?: []) : [];
 $cache_size = 0;
 $cache_count = 0;
 $cache_items = [];
