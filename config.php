@@ -718,4 +718,23 @@ function sendEmailNotif($to, $subject, $message) {
     }
 }
 
+if (!function_exists('time_elapsed_string')) {
+    function time_elapsed_string($datetime) {
+        if (empty($datetime)) return '';
+        try {
+            $now = new DateTime();
+            $ago = new DateTime($datetime);
+            $diff = $now->diff($ago);
+            if ($diff->y > 0) return $diff->y . ' tahun lalu';
+            if ($diff->m > 0) return $diff->m . ' bulan lalu';
+            if ($diff->d > 0) return $diff->d . ' hari lalu';
+            if ($diff->h > 0) return $diff->h . ' jam lalu';
+            if ($diff->i > 0) return $diff->i . ' menit lalu';
+            return 'baru saja';
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+}
+
 ?>

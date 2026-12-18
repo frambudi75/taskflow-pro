@@ -111,7 +111,7 @@ $notif_urgent_count = count($notif_overdue_tasks) + count($notif_today_tasks);
 // Recent activities for notifications
 $recent_activities = [];
 try {
-    $stmtAct = $pdo->prepare("SELECT action, details, created_at FROM audit_logs ORDER BY id DESC LIMIT 5");
+    $stmtAct = $pdo->prepare("SELECT a.action, COALESCE(u.display_name, 'Sistem') AS details, a.created_at FROM activities a LEFT JOIN users u ON a.user_id = u.id ORDER BY a.id DESC LIMIT 5");
     $stmtAct->execute();
     $recent_activities = $stmtAct->fetchAll(PDO::FETCH_ASSOC);
 } catch(Exception $e) {}
