@@ -438,6 +438,39 @@ try {
         .animate-modal-pop {
             animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
+
+        /* Global Dark Mode Safety Net for any un-annotated utility classes inside #ajaxContent */
+        .dark #ajaxContent .bg-white:not([class*="dark:bg-"]) {
+            background-color: #0F172A !important;
+        }
+        .dark #ajaxContent .bg-slate-50:not([class*="dark:bg-"]) {
+            background-color: rgba(30, 41, 59, 0.7) !important;
+        }
+        .dark #ajaxContent .bg-slate-100:not([class*="dark:bg-"]),
+        .dark #ajaxContent .bg-slate-100\/80:not([class*="dark:bg-"]) {
+            background-color: rgba(30, 41, 59, 0.85) !important;
+        }
+        .dark #ajaxContent .text-slate-900:not([class*="dark:text-"]),
+        .dark #ajaxContent .text-slate-800:not([class*="dark:text-"]) {
+            color: #F1F5F9 !important;
+        }
+        .dark #ajaxContent .text-slate-700:not([class*="dark:text-"]),
+        .dark #ajaxContent .text-slate-600:not([class*="dark:text-"]) {
+            color: #CBD5E1 !important;
+        }
+        .dark #ajaxContent .border-slate-200:not([class*="dark:border-"]),
+        .dark #ajaxContent .border-slate-200\/80:not([class*="dark:border-"]),
+        .dark #ajaxContent .border-slate-200\/90:not([class*="dark:border-"]),
+        .dark #ajaxContent .border-slate-100:not([class*="dark:border-"]) {
+            border-color: rgba(51, 65, 85, 0.8) !important;
+        }
+        .dark #ajaxContent input:not([type="checkbox"]):not([type="radio"]):not([class*="dark:bg-"]),
+        .dark #ajaxContent select:not([class*="dark:bg-"]),
+        .dark #ajaxContent textarea:not([class*="dark:bg-"]) {
+            background-color: #1E293B !important;
+            color: #F1F5F9 !important;
+            border-color: #334155 !important;
+        }
     </style>
     <script>
         // Universal modal helpers accessible globally before DOM completion

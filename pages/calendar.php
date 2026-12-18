@@ -185,14 +185,14 @@ $day_pct = $day_total > 0 ? round(($day_done / $day_total) * 100) : 0;
 <div class="p-4 md:p-6 pb-20 md:pb-24 w-full space-y-6">
 
     <!-- Header Section (Clean Goodle Drive Standard Header) -->
-    <div class="rounded-2xl p-6 bg-white border border-slate-200/80 shadow-xs relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-5">
+    <div class="rounded-2xl p-6 bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-[#1E5CE6] text-xs font-extrabold uppercase tracking-widest mb-2.5">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/70 text-[#1E5CE6] dark:text-blue-400 text-xs font-extrabold uppercase tracking-widest mb-2.5">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 Jadwal &amp; Agenda Kerja
             </div>
-            <h1 class="text-2xl md:text-3xl font-black text-slate-800 tracking-tight mb-1">Kalender Produktivitas</h1>
-            <p class="text-slate-500 text-xs md:text-sm max-w-xl leading-relaxed font-medium">
+            <h1 class="text-2xl md:text-3xl font-black text-slate-800 dark:text-white tracking-tight mb-1">Kalender Produktivitas</h1>
+            <p class="text-slate-500 dark:text-slate-400 text-xs md:text-sm max-w-xl leading-relaxed font-medium">
                 Pantau seluruh agenda, tenggat waktu harian, dan rencanakan aktivitas kerja Anda dalam satu kanvas terintegrasi.
             </p>
         </div>
@@ -590,7 +590,7 @@ $day_pct = $day_total > 0 ? round(($day_done / $day_total) * 100) : 0;
                             </span>
                             <?php endif; ?>
                         </div>
-                        <h2 class="text-xl md:text-2xl font-black text-slate-800"><?php echo date('d F Y', strtotime($selected_date)); ?></h2>
+                        <h2 class="text-xl md:text-2xl font-black text-slate-800 dark:text-white"><?php echo date('d F Y', strtotime($selected_date)); ?></h2>
                     </div>
 
                     <?php if ($selected_date !== $today_date): ?>
@@ -618,17 +618,17 @@ $day_pct = $day_total > 0 ? round(($day_done / $day_total) * 100) : 0;
                 </div>
 
                 <!-- Filter Tabs: Semua / Pending / Selesai -->
-                <div class="flex items-center gap-1.5 mt-4 p-1 rounded-xl bg-slate-100/80 border border-slate-200/70">
+                <div class="flex items-center gap-1.5 mt-4 p-1 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70">
                     <button type="button" onclick="filterAgendaTasks('all')" id="btn-filter-all"
-                            class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-extrabold text-slate-900 bg-white shadow-2xs transition-all text-center">
+                            class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-extrabold text-slate-900 dark:text-white bg-white dark:bg-slate-900 shadow-2xs transition-all text-center">
                         Semua (<?php echo $day_total; ?>)
                     </button>
                     <button type="button" onclick="filterAgendaTasks('pending')" id="btn-filter-pending"
-                            class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-900 transition-all text-center">
+                            class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all text-center">
                         Pending (<?php echo $day_pending; ?>)
                     </button>
                     <button type="button" onclick="filterAgendaTasks('done')" id="btn-filter-done"
-                            class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-900 transition-all text-center">
+                            class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all text-center">
                         Selesai (<?php echo $day_done; ?>)
                     </button>
                 </div>

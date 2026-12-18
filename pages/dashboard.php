@@ -307,22 +307,22 @@ if (!function_exists('formatActivityAction')) {
 <div class="p-4 md:p-6 w-full space-y-6">
 
     <!-- Dashboard Header Section (Clean Goodle Drive Standard) -->
-    <div class="rounded-2xl p-6 bg-white border border-slate-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+    <div class="rounded-2xl p-6 bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <!-- Left: User Identity & Greeting -->
         <div class="flex items-center gap-4 md:gap-5 min-w-0">
-            <div class="relative w-12 h-12 md:w-14 md:h-14 rounded-2xl p-0.5 border border-slate-200 bg-white flex-shrink-0 shadow-2xs">
+            <div class="relative w-12 h-12 md:w-14 md:h-14 rounded-2xl p-0.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex-shrink-0 shadow-2xs">
                 <img src="<?php echo htmlspecialchars($avatarSrc); ?>" alt="Avatar" class="w-full h-full object-cover rounded-[14px]">
-                <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white"></span>
+                <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900"></span>
             </div>
             <div class="min-w-0">
-                <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-blue-50 border border-blue-100 text-[#1E5CE6] text-[11px] font-extrabold uppercase tracking-wider mb-1.5">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" class="text-[#1E5CE6]"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800/70 text-[#1E5CE6] dark:text-blue-400 text-[11px] font-extrabold uppercase tracking-wider mb-1.5">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" class="text-[#1E5CE6] dark:text-blue-400"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                     <span><?php echo $indo_date; ?></span>
                 </div>
-                <h1 class="text-xl md:text-2xl font-black text-slate-800 tracking-tight mb-0.5">
+                <h1 class="text-xl md:text-2xl font-black text-slate-800 dark:text-white tracking-tight mb-0.5">
                     <?php echo $greeting; ?>, <?php echo htmlspecialchars($_SESSION['display_name'] ?? 'User'); ?>
                 </h1>
-                <p class="text-slate-500 text-xs md:text-sm font-medium leading-relaxed max-w-xl">
+                <p class="text-slate-500 dark:text-slate-400 text-xs md:text-sm font-medium leading-relaxed max-w-xl">
                     <?php echo ($total_todos - $completed_todos) > 0
                         ? ($total_todos - $completed_todos) . ' agenda tugas menunggu diselesaikan hari ini. Pertahankan fokus dan produktivitas Anda.'
                         : 'Seluruh target agenda kerja Anda hari ini telah tercapai dengan sukses.'; ?>
@@ -333,21 +333,21 @@ if (!function_exists('formatActivityAction')) {
         <!-- Right Side: Circular Progress Ring Widget (Matches exact design) + Quick Task Action -->
         <div class="flex flex-wrap items-center gap-3.5 flex-shrink-0">
             <!-- Exact Circular Progress Ring Badge -->
-            <div class="flex items-center gap-3 px-4 py-2 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
+            <div class="flex items-center gap-3 px-4 py-2 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/80 shadow-2xs">
                 <!-- SVG Circular Progress Ring -->
                 <div class="relative w-10 h-10 flex items-center justify-center shrink-0">
                     <svg class="w-10 h-10 transform -rotate-90" viewBox="0 0 36 36">
-                        <circle cx="18" cy="18" r="15.5" stroke="#E2E8F0" stroke-width="3" fill="none" />
+                        <circle cx="18" cy="18" r="15.5" stroke="currentColor" class="text-slate-200 dark:text-slate-700" stroke-width="3" fill="none" />
                         <circle cx="18" cy="18" r="15.5" stroke="#10B981" stroke-width="3" stroke-linecap="round" fill="none"
                                 stroke-dasharray="97.4"
                                 stroke-dashoffset="<?php echo 97.4 - (97.4 * min(100, max(0, $pct)) / 100); ?>"
                                 style="transition: stroke-dashoffset 1s ease-in-out;" />
                     </svg>
-                    <span class="absolute font-black text-[10px] text-slate-800 tracking-tight"><?php echo $pct; ?>%</span>
+                    <span class="absolute font-black text-[10px] text-slate-800 dark:text-white tracking-tight"><?php echo $pct; ?>%</span>
                 </div>
                 <div class="min-w-[90px]">
                     <div class="text-[9.5px] font-extrabold uppercase tracking-wider text-slate-400">Progres Hari Ini</div>
-                    <div class="text-xs font-black text-slate-800 tracking-tight leading-tight"><?php echo $completed_todos; ?> dari <?php echo $total_todos; ?> tuntas</div>
+                    <div class="text-xs font-black text-slate-800 dark:text-white tracking-tight leading-tight"><?php echo $completed_todos; ?> dari <?php echo $total_todos; ?> tuntas</div>
                 </div>
             </div>
 
@@ -367,18 +367,18 @@ if (!function_exists('formatActivityAction')) {
             <!-- Top Row: Label left, Icon right -->
             <div class="flex items-center justify-between">
                 <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Total Tugas</span>
-                <div class="stat-icon w-8 h-8 rounded-xl bg-blue-50 text-[#1E5CE6] flex items-center justify-center border border-blue-100">
+                <div class="stat-icon w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#1E5CE6] dark:text-blue-400 flex items-center justify-center border border-blue-100 dark:border-blue-800/70">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                 </div>
             </div>
             <!-- Middle Row: Dominant Big Number Anchor -->
             <div class="my-1.5">
-                <div class="text-3xl font-black text-slate-900 tracking-tight leading-none counter-value" data-target="<?php echo $total_todos; ?>">0</div>
+                <div class="text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-none counter-value" data-target="<?php echo $total_todos; ?>">0</div>
             </div>
             <!-- Bottom Row: Status pill & micro-copy -->
             <div class="flex items-center gap-2 mt-auto">
-                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-[#1E5CE6] border border-blue-100">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#1E5CE6]"></span>
+                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-[#1E5CE6] dark:text-blue-400 border border-blue-100 dark:border-blue-800/70">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#1E5CE6] dark:bg-blue-400"></span>
                     <?php echo $completed_todos; ?> Selesai
                 </span>
                 <span class="text-[11px] font-semibold text-slate-400">· <?php echo $pct; ?>% rasio</span>
@@ -392,19 +392,19 @@ if (!function_exists('formatActivityAction')) {
             <!-- Top Row: Label left, Icon right -->
             <div class="flex items-center justify-between">
                 <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Penyelesaian</span>
-                <div class="stat-icon w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
+                <div class="stat-icon w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-100 dark:border-emerald-800/70">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
                 </div>
             </div>
             <!-- Middle Row: Dominant Big Number Anchor -->
             <div class="my-1.5">
-                <div class="text-3xl font-black text-slate-900 tracking-tight leading-none">
-                    <span class="counter-value" data-target="<?php echo $pct; ?>">0</span><span class="text-xl font-bold text-slate-500 ml-0.5">%</span>
+                <div class="text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-none">
+                    <span class="counter-value" data-target="<?php echo $pct; ?>">0</span><span class="text-xl font-bold text-slate-500 dark:text-slate-400 ml-0.5">%</span>
                 </div>
             </div>
             <!-- Bottom Row: Status pill & micro-copy -->
             <div class="flex items-center gap-2 mt-auto">
-                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/70">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                     <?php echo $completed_todos; ?> dari <?php echo $total_todos; ?> tercapai
                 </span>
@@ -418,17 +418,17 @@ if (!function_exists('formatActivityAction')) {
             <!-- Top Row: Label left, Icon right -->
             <div class="flex items-center justify-between">
                 <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Catatan &amp; Ide</span>
-                <div class="stat-icon w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-100">
+                <div class="stat-icon w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center border border-purple-100 dark:border-purple-800/70">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg>
                 </div>
             </div>
             <!-- Middle Row: Dominant Big Number Anchor -->
             <div class="my-1.5">
-                <div class="text-3xl font-black text-slate-900 tracking-tight leading-none counter-value" data-target="<?php echo $total_notes; ?>">0</div>
+                <div class="text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-none counter-value" data-target="<?php echo $total_notes; ?>">0</div>
             </div>
             <!-- Bottom Row: Status pill & micro-copy -->
             <div class="flex items-center gap-2 mt-auto">
-                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200/60">
+                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 border border-purple-200/60 dark:border-purple-800/70">
                     <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
                     <?php echo $total_notes; ?> catatan aktif
                 </span>
@@ -442,17 +442,17 @@ if (!function_exists('formatActivityAction')) {
             <!-- Top Row: Label left, Icon right -->
             <div class="flex items-center justify-between">
                 <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Dokumen Arsip</span>
-                <div class="stat-icon w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center border border-sky-100">
+                <div class="stat-icon w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center border border-sky-100 dark:border-sky-800/70">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                 </div>
             </div>
             <!-- Middle Row: Dominant Big Number Anchor -->
             <div class="my-1.5">
-                <div class="text-3xl font-black text-slate-900 tracking-tight leading-none counter-value" data-target="<?php echo $total_docs; ?>">0</div>
+                <div class="text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-none counter-value" data-target="<?php echo $total_docs; ?>">0</div>
             </div>
             <!-- Bottom Row: Status pill & micro-copy -->
             <div class="flex items-center gap-2 mt-auto">
-                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200/60">
+                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400 border border-sky-200/60 dark:border-sky-800/70">
                     <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
                     <?php echo $total_docs; ?> berkas tersimpan
                 </span>
@@ -674,11 +674,11 @@ if (!function_exists('formatActivityAction')) {
                     <span class="text-[11px] font-semibold text-slate-400">Pintasan Kerja</span>
                 </div>
                 <div class="p-3.5 grid grid-cols-3 gap-2.5">
-                    <a href="?page=calendar" class="quick-action-btn flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-50 hover:bg-blue-50/70 border border-slate-200/80 hover:border-blue-300 text-center transition-all group">
-                        <div class="w-9 h-9 rounded-xl bg-blue-100/80 text-[#1E5CE6] flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform">
+                    <a href="?page=calendar" class="quick-action-btn flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-blue-50/70 dark:hover:bg-blue-950/40 border border-slate-200/80 dark:border-slate-700/60 hover:border-blue-300 dark:hover:border-blue-500/50 text-center transition-all group">
+                        <div class="w-9 h-9 rounded-xl bg-blue-100/80 dark:bg-blue-900/50 text-[#1E5CE6] dark:text-blue-400 flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform">
                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                         </div>
-                        <span class="text-xs font-bold text-slate-800 group-hover:text-[#1E5CE6] transition-colors">Tugas Baru</span>
+                        <span class="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-[#1E5CE6] dark:group-hover:text-blue-400 transition-colors">Tugas Baru</span>
                         <span class="text-[10px] text-slate-400 mt-0.5">Jadwal</span>
                     </a>
 
