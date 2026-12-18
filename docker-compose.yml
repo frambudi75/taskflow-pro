@@ -5,6 +5,7 @@ services:
     ports:
       - "2026:80"
     environment:
+      - TZ=Asia/Jakarta
       - DB_HOST=db
       - DB_NAME=taskflow
       - DB_USER=root
@@ -19,6 +20,7 @@ services:
     restart: unless-stopped
     command: --default-authentication-plugin=mysql_native_password
     environment:
+      - TZ=Asia/Jakarta
       - MYSQL_DATABASE=taskflow
       - MYSQL_ROOT_PASSWORD=rootpassword
     ports:

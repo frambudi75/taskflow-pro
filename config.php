@@ -103,6 +103,7 @@ $options = [
 
 try {
      $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
+     $pdo->exec("SET time_zone = '+07:00'");
 } catch (\PDOException $e) {
      die("Koneksi Database Gagal: " . $e->getMessage());
 }
