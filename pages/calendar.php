@@ -634,16 +634,8 @@ $day_pct = $day_total > 0 ? round(($day_done / $day_total) * 100) : 0;
                 </div>
             </div>
 
-            <!-- Quick Add Form with Dynamic Button State & Tag Input -->
-            <?php
-            $cal_existing_tags = [];
-            try {
-                $stmtCalTags = $pdo->prepare("SELECT DISTINCT tag FROM todos WHERE user_id = ? AND tag IS NOT NULL AND tag != '' ORDER BY tag ASC");
-                $stmtCalTags->execute([$_SESSION['user_id']]);
-                $cal_existing_tags = $stmtCalTags->fetchAll(PDO::FETCH_COLUMN);
-            } catch (\Throwable $e) {}
-            $cal_suggested_tags = array_values(array_unique(array_merge($cal_existing_tags, ['Pekerjaan', 'Proyek', 'Operasional', 'Keuangan', 'Marketing', 'IT / Sistem'])));
-            ?>
+            <!-- Quick Add Form with Dynamic Button State & Clean Tag Select -->
+            <?php $cal_managed_tags = getUserTodoTags($pdo, $_SESSION['user_id']); ?>
             <form method="POST" class="mb-4 flex-shrink-0 space-y-2">
                 <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
                 <input type="hidden" name="add_todo" value="1">
@@ -660,18 +652,17 @@ $day_pct = $day_total > 0 ? round(($day_done / $day_total) * 100) : 0;
                     </button>
                 </div>
                 <div class="flex items-center gap-2">
-                    <div class="relative flex-1">
-                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[11px] font-bold">#</span>
-                        <input type="text" name="tag" list="calendarTagSuggestions" maxlength="50"
-                               placeholder="Tag / Kelompok Kanban (opsional)..."
-                               aria-label="Tag kelompok proyek"
-                               class="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-lg pl-6 pr-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/20 focus:border-[#1E5CE6] transition-all placeholder:text-slate-400">
-                        <datalist id="calendarTagSuggestions">
-                            <?php foreach ($cal_suggested_tags as $cTag): ?>
-                            <option value="<?php echo htmlspecialchars($cTag); ?>">
-                            <?php endforeach; ?>
-                        </datalist>
-                    </div>
+                    <select name="tag" aria-label="Tag kelompok proyek"
+                            class="flex-1 bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-xl px-3 py-2 text-[11px] font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/20 focus:border-[#1E5CE6] transition-all cursor-pointer">
+                        <option value=""># Tanpa Tag / Kelompok (Opsional)</option>
+                        <?php foreach ($cal_managed_tags as $cmt): ?>
+                        <option value="<?php echo htmlspecialchars($cmt['name']); ?>"># <?php echo htmlspecialchars($cmt['name']); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <a href="<?php echo route('projects'); ?>" title="Atur daftar tag di Papan Kanban"
+                       class="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 text-[10px] font-bold text-slate-500 dark:text-slate-400 hover:text-[#1E5CE6] dark:hover:text-blue-400 border border-slate-200/80 dark:border-slate-700 transition-colors shrink-0">
+                        Kelola Tag
+                    </a>
                 </div>
                 <div class="text-[10px] text-slate-400 dark:text-slate-500 font-medium flex items-center gap-1">
                     <span>💡 Tekan <kbd class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[9px] font-mono">Enter</kbd> untuk menyimpan</span>

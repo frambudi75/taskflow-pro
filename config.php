@@ -140,7 +140,7 @@ function isAjax() {
 }
 
 // Ensure database tables exist (Cached per session to avoid running DDL/metadata queries on every navigation)
-if (empty($_SESSION['tf_db_migrated_v360'])) {
+if (empty($_SESSION['tf_db_migrated_v370'])) {
     try {
         $pdo->exec("CREATE TABLE IF NOT EXISTS document_shares (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -218,7 +218,18 @@ if (empty($_SESSION['tf_db_migrated_v360'])) {
             INDEX idx_todo_chk (todo_id)
         )");
 
-        $_SESSION['tf_db_migrated_v360'] = true;
+        // Ensure todo_tags table exists for user-managed Kanban/Calendar tags
+        $pdo->exec("CREATE TABLE IF NOT EXISTS todo_tags (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            name VARCHAR(50) NOT NULL,
+            color VARCHAR(20) NOT NULL DEFAULT 'indigo',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+            UNIQUE KEY unique_user_tag (user_id, name)
+        )");
+
+        $_SESSION['tf_db_migrated_v370'] = true;
     } catch (\Throwable $e) {}
 }
 
@@ -715,6 +726,39 @@ function sendEmailNotif($to, $subject, $message) {
     } catch (Exception $e) {
         error_log("PHPMailer Error: " . $mail->ErrorInfo);
         return false;
+    }
+}
+
+if (!function_exists('getUserTodoTags')) {
+    /**
+     * Fetch user's managed tags for Kanban & Calendar, seeding defaults on first use.
+     */
+    function getUserTodoTags($pdo, $userId) {
+        try {
+            $stmt = $pdo->prepare("SELECT id, name, color FROM todo_tags WHERE user_id = ? ORDER BY name ASC");
+            $stmt->execute([$userId]);
+            $tags = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            if (empty($tags)) {
+                $defaults = [
+                    ['Pekerjaan', 'indigo'],
+                    ['Proyek', 'sky'],
+                    ['Operasional', 'emerald'],
+                    ['Keuangan', 'amber'],
+                    ['Marketing', 'violet'],
+                    ['IT / Sistem', 'cyan'],
+                ];
+                $ins = $pdo->prepare("INSERT IGNORE INTO todo_tags (user_id, name, color) VALUES (?, ?, ?)");
+                foreach ($defaults as $d) {
+                    $ins->execute([$userId, $d[0], $d[1]]);
+                }
+                $stmt->execute([$userId]);
+                $tags = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            }
+            return $tags;
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 }
 

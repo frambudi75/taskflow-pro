@@ -133,6 +133,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_task'])) {
     }
 }
 
+// Handle Add / Delete Managed Tag
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_tag'])) {
+    if (validateCSRF($_POST['csrf_token'])) {
+        $tagName = mb_substr(trim($_POST['tag_name'] ?? ''), 0, 50);
+        $tagColor = in_array($_POST['tag_color'] ?? 'indigo', ['indigo', 'sky', 'emerald', 'amber', 'rose', 'violet', 'cyan']) ? $_POST['tag_color'] : 'indigo';
+        if ($tagName !== '') {
+            $stmt = $pdo->prepare("INSERT IGNORE INTO todo_tags (user_id, name, color) VALUES (?, ?, ?)");
+            $stmt->execute([$user_id, $tagName, $tagColor]);
+            logActivity("Menambahkan tag kelompok proyek: " . $tagName, "tag", 0);
+        }
+        header("Location: index.php?page=projects");
+        exit;
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_tag'])) {
+    if (validateCSRF($_POST['csrf_token'])) {
+        $tagId = (int)$_POST['tag_id'];
+        $stmt = $pdo->prepare("DELETE FROM todo_tags WHERE id = ? AND user_id = ?");
+        $stmt->execute([$tagId, $user_id]);
+        header("Location: index.php?page=projects");
+        exit;
+    }
+}
+
 // Fetch all todos for user
 $stmt = $pdo->prepare("SELECT * FROM todos WHERE user_id = ? ORDER BY todo_date ASC, id DESC");
 $stmt->execute([$user_id]);
@@ -157,18 +182,30 @@ try {
     $user_documents = $stmtDoc->fetchAll(PDO::FETCH_ASSOC);
 } catch(Exception $e) {}
 
-// Tag color helper (deterministic per tag name, crisp in Light & Dark Mode)
-function getTagPillClass($tag) {
-    $palettes = [
-        'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/80',
-        'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/80',
-        'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800/80',
-        'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/80',
-        'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800/80',
-        'bg-fuchsia-50 dark:bg-fuchsia-950/60 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-200 dark:border-fuchsia-800/80',
-        'bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800/80',
+// Fetch managed tags for user
+$managed_tags = getUserTodoTags($pdo, $user_id);
+$tag_color_map = [];
+foreach ($managed_tags as $mt) {
+    $tag_color_map[mb_strtolower(trim($mt['name']))] = $mt['color'];
+}
+
+// Tag color helper (uses managed color if set, otherwise deterministic)
+function getTagPillClass($tag, $colorMap = []) {
+    $byColor = [
+        'indigo'  => 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/80',
+        'sky'     => 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/80',
+        'violet'  => 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800/80',
+        'emerald' => 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/80',
+        'amber'   => 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/80',
+        'rose'    => 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/80',
+        'cyan'    => 'bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800/80',
     ];
-    return $palettes[abs(crc32(mb_strtolower(trim($tag)))) % count($palettes)];
+    $key = mb_strtolower(trim($tag));
+    if (isset($colorMap[$key]) && isset($byColor[$colorMap[$key]])) {
+        return $byColor[$colorMap[$key]];
+    }
+    $vals = array_values($byColor);
+    return $vals[abs(crc32($key)) % count($vals)];
 }
 
 // Collect unique tags & counts for grouping filter chips
@@ -183,7 +220,6 @@ foreach ($all_todos as $t) {
     }
 }
 ksort($tag_counts, SORT_NATURAL | SORT_FLAG_CASE);
-$suggested_tags = array_values(array_unique(array_merge(array_keys($tag_counts), ['Pekerjaan', 'Proyek', 'Operasional', 'Keuangan', 'Marketing', 'IT / Sistem'])));
 
 // Priority helper
 function getPriorityPill($priority) {
@@ -389,28 +425,35 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
             </div>
         </div>
 
-        <!-- Tag Grouping Chips -->
-        <div class="flex items-center gap-2 flex-wrap pt-2 border-t border-slate-100 dark:border-slate-800/80" id="kanbanTagFilterBar">
-            <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1 mr-1">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                Kelompok Tag:
-            </span>
-            <button type="button" onclick="filterKanbanByTag('__all__', this)" data-tag-btn="__all__"
-                    class="kanban-tag-chip px-3 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer bg-[#1E5CE6] text-white border-[#1E5CE6] shadow-xs">
-                Semua (<?php echo $total_tasks; ?>)
+        <!-- Tag Grouping Chips + Manage Tags Button -->
+        <div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-slate-100 dark:border-slate-800/80" id="kanbanTagFilterBar">
+            <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1 mr-1">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                    Kelompok Tag:
+                </span>
+                <button type="button" onclick="filterKanbanByTag('__all__', this)" data-tag-btn="__all__"
+                        class="kanban-tag-chip px-3 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer bg-[#1E5CE6] text-white border-[#1E5CE6] shadow-xs">
+                    Semua (<?php echo $total_tasks; ?>)
+                </button>
+                <?php foreach ($tag_counts as $tName => $tCount): ?>
+                <button type="button" onclick="filterKanbanByTag('<?php echo htmlspecialchars(strtolower($tName), ENT_QUOTES); ?>', this)" data-tag-btn="<?php echo htmlspecialchars(strtolower($tName)); ?>"
+                        class="kanban-tag-chip px-3 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#1E5CE6]/50">
+                    # <?php echo htmlspecialchars($tName); ?> <span class="opacity-70 font-mono">(<?php echo $tCount; ?>)</span>
+                </button>
+                <?php endforeach; ?>
+                <?php if ($untagged_count > 0 && !empty($tag_counts)): ?>
+                <button type="button" onclick="filterKanbanByTag('__none__', this)" data-tag-btn="__none__"
+                        class="kanban-tag-chip px-3 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-400">
+                    Tanpa Tag <span class="opacity-70 font-mono">(<?php echo $untagged_count; ?>)</span>
+                </button>
+                <?php endif; ?>
+            </div>
+            <button type="button" onclick="openManageTagsModal()"
+                    class="px-3 py-1 rounded-full text-[11px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span>Kelola Tag</span>
             </button>
-            <?php foreach ($tag_counts as $tName => $tCount): ?>
-            <button type="button" onclick="filterKanbanByTag('<?php echo htmlspecialchars(strtolower($tName), ENT_QUOTES); ?>', this)" data-tag-btn="<?php echo htmlspecialchars(strtolower($tName)); ?>"
-                    class="kanban-tag-chip px-3 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#1E5CE6]/50">
-                # <?php echo htmlspecialchars($tName); ?> <span class="opacity-70 font-mono">(<?php echo $tCount; ?>)</span>
-            </button>
-            <?php endforeach; ?>
-            <?php if ($untagged_count > 0 && !empty($tag_counts)): ?>
-            <button type="button" onclick="filterKanbanByTag('__none__', this)" data-tag-btn="__none__"
-                    class="kanban-tag-chip px-3 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-400">
-                Tanpa Tag <span class="opacity-70 font-mono">(<?php echo $untagged_count; ?>)</span>
-            </button>
-            <?php endif; ?>
         </div>
     </div>
 
@@ -493,7 +536,7 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
                                 <?php echo $priorityPill['label']; ?>
                             </span>
                             <?php if ($task_tag !== ''): ?>
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border <?php echo getTagPillClass($task_tag); ?>">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border <?php echo getTagPillClass($task_tag, $tag_color_map); ?>">
                                 # <?php echo htmlspecialchars($task_tag); ?>
                             </span>
                             <?php endif; ?>
@@ -606,12 +649,74 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
     </form>
 </div>
 
-    <!-- Tag Suggestions Datalist -->
-    <datalist id="kanbanTagSuggestions">
-        <?php foreach ($suggested_tags as $sTag): ?>
-        <option value="<?php echo htmlspecialchars($sTag); ?>">
-        <?php endforeach; ?>
-    </datalist>
+<!-- ============================================================== -->
+<!-- MANAGE TAGS MODAL -->
+<!-- ============================================================== -->
+<div id="manageTagsModal" class="fixed inset-0 hidden z-50 items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="manageTagsModalTitle">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full shadow-2xl overflow-hidden flex flex-col border border-slate-200 dark:border-slate-800 animate-modal-pop" onclick="event.stopPropagation()">
+        <div class="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/60 dark:bg-slate-800/50">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-[#1E5CE6]/10 text-[#1E5CE6] dark:text-blue-400 flex items-center justify-center border border-[#1E5CE6]/20 shadow-xs">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                </div>
+                <div>
+                    <h3 class="text-base font-black text-slate-900 dark:text-white" id="manageTagsModalTitle">Kelola Tag Kelompok</h3>
+                    <p class="text-xs text-slate-400 font-medium">Atur daftar tag untuk Kanban &amp; Kalender</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeManageTagsModal()" aria-label="Tutup modal" class="w-8 h-8 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center justify-center cursor-pointer">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        <div class="p-6 space-y-5 max-h-[75vh] overflow-y-auto custom-scrollbar">
+            <!-- Add New Tag Form -->
+            <form method="POST" class="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
+                <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+                <input type="hidden" name="add_tag" value="1">
+                <label class="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">Buat Tag Baru</label>
+                <div class="flex gap-2">
+                    <input type="text" name="tag_name" required maxlength="50" placeholder="Nama tag (misal: Klien A, Sprint 1)..."
+                           class="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/20 focus:border-[#1E5CE6] placeholder:text-slate-400">
+                    <select name="tag_color" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/20 cursor-pointer">
+                        <option value="indigo">Biru Tua</option>
+                        <option value="sky">Biru Langit</option>
+                        <option value="emerald">Hijau</option>
+                        <option value="amber">Kuning</option>
+                        <option value="rose">Merah</option>
+                        <option value="violet">Ungu</option>
+                        <option value="cyan">Cyan</option>
+                    </select>
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-[#1E5CE6] hover:bg-blue-600 text-white font-bold text-xs transition-transform active:scale-95 shadow-sm shadow-blue-600/20 cursor-pointer">
+                    + Tambah Tag
+                </button>
+            </form>
+
+            <!-- Existing Managed Tags List -->
+            <div>
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2.5">Daftar Tag Aktif (<?php echo count($managed_tags); ?>)</p>
+                <div class="space-y-2">
+                    <?php foreach ($managed_tags as $mt): ?>
+                    <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border <?php echo getTagPillClass($mt['name'], $tag_color_map); ?>">
+                            # <?php echo htmlspecialchars($mt['name']); ?>
+                        </span>
+                        <form method="POST" onsubmit="return confirm('Hapus tag &quot;<?php echo addslashes($mt['name']); ?>&quot; dari daftar pilihan?');">
+                            <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+                            <input type="hidden" name="delete_tag" value="1">
+                            <input type="hidden" name="tag_id" value="<?php echo (int)$mt['id']; ?>">
+                            <button type="submit" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer" title="Hapus Tag">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                            </button>
+                        </form>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
 <!-- ============================================================== -->
 <!-- QUICK ADD TASK MODAL -->
@@ -651,9 +756,17 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
             </div>
 
             <div>
-                <label class="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5">Tag / Kelompok Proyek <span class="text-slate-400 font-normal normal-case">(Opsional)</span></label>
-                <input type="text" name="tag" list="kanbanTagSuggestions" maxlength="50" placeholder="Contoh: Proyek Web, Keuangan, Operasional..."
-                       class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/20 focus:bg-white dark:focus:bg-slate-800 focus:border-[#1E5CE6] transition-all placeholder:text-slate-400">
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">Tag / Kelompok Proyek <span class="text-slate-400 font-normal normal-case">(Opsional)</span></label>
+                    <button type="button" onclick="closeAddTaskModal(); openManageTagsModal();" class="text-[10px] font-bold text-[#1E5CE6] dark:text-blue-400 hover:underline cursor-pointer">+ Kelola Tag</button>
+                </div>
+                <select name="tag"
+                        class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/20 focus:bg-white dark:focus:bg-slate-800 focus:border-[#1E5CE6] cursor-pointer">
+                    <option value="">-- Tanpa Tag --</option>
+                    <?php foreach ($managed_tags as $mt): ?>
+                    <option value="<?php echo htmlspecialchars($mt['name']); ?>"># <?php echo htmlspecialchars($mt['name']); ?></option>
+                    <?php endforeach; ?>
+                </select>
             </div>
 
             <div class="grid grid-cols-3 gap-2.5">
@@ -800,9 +913,17 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
 
                     <!-- Tag / Group Selector -->
                     <div>
-                        <label class="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Tag / Kelompok</label>
-                        <input type="text" name="tag" id="detailTagInput" list="kanbanTagSuggestions" maxlength="50" placeholder="Pilih atau ketik tag..."
-                               class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/30 placeholder:text-slate-400">
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tag / Kelompok</label>
+                            <button type="button" onclick="closeTaskDetailModal(); openManageTagsModal();" class="text-[10px] font-bold text-[#1E5CE6] dark:text-blue-400 hover:underline cursor-pointer">Kelola</button>
+                        </div>
+                        <select name="tag" id="detailTagInput"
+                                class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/30 cursor-pointer">
+                            <option value="">-- Tanpa Tag --</option>
+                            <?php foreach ($managed_tags as $mt): ?>
+                            <option value="<?php echo htmlspecialchars($mt['name']); ?>"># <?php echo htmlspecialchars($mt['name']); ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
 
                     <!-- Due Date Picker -->
@@ -867,7 +988,17 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
             document.getElementById('detailDescInput').value = payload.description || '';
             document.getElementById('detailStatusSelect').value = payload.status || 'todo';
             document.getElementById('detailPrioritySelect').value = payload.priority || 'medium';
-            document.getElementById('detailTagInput').value = payload.tag || '';
+            const tagSel = document.getElementById('detailTagInput');
+            if (tagSel) {
+                const tagVal = payload.tag || '';
+                if (tagVal && !Array.from(tagSel.options).some(o => o.value === tagVal)) {
+                    const opt = document.createElement('option');
+                    opt.value = tagVal;
+                    opt.textContent = '# ' + tagVal;
+                    tagSel.appendChild(opt);
+                }
+                tagSel.value = tagVal;
+            }
             document.getElementById('detailDateInput').value = payload.todo_date || '';
 
             // Status badge in header
@@ -1303,9 +1434,26 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
         }
     };
 
+    window.openManageTagsModal = function() {
+        const modal = document.getElementById('manageTagsModal');
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
+    };
+
+    window.closeManageTagsModal = function() {
+        const modal = document.getElementById('manageTagsModal');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+        }
+    };
+
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {
             closeAddTaskModal();
+            closeManageTagsModal();
         }
     });
 })();
