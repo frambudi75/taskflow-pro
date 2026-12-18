@@ -11,10 +11,12 @@ $view_mode     = isset($_GET['view']) && in_array($_GET['view'], ['month', 'week
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_todo'])) {
     if (validateCSRF($_POST['csrf_token'])) {
         $title = trim($_POST['title']);
+        $tag   = mb_substr(trim($_POST['tag'] ?? ''), 0, 50);
+        $tag   = $tag !== '' ? $tag : null;
         $date  = $_POST['date'] ?: $today_date;
         if ($title) {
-            $stmt = $pdo->prepare("INSERT INTO todos (user_id, title, todo_date, completed, status) VALUES (?, ?, ?, 0, 'todo')");
-            $stmt->execute([$_SESSION['user_id'], $title, $date]);
+            $stmt = $pdo->prepare("INSERT INTO todos (user_id, title, tag, todo_date, completed, status) VALUES (?, ?, ?, ?, 0, 'todo')");
+            $stmt->execute([$_SESSION['user_id'], $title, $tag, $date]);
             $todo_id = $pdo->lastInsertId();
             
             // Log Activity with Metadata
@@ -632,8 +634,17 @@ $day_pct = $day_total > 0 ? round(($day_done / $day_total) * 100) : 0;
                 </div>
             </div>
 
-            <!-- Quick Add Form with Dynamic Button State & Keyboard Hint -->
-            <form method="POST" class="mb-4 flex-shrink-0">
+            <!-- Quick Add Form with Dynamic Button State & Tag Input -->
+            <?php
+            $cal_existing_tags = [];
+            try {
+                $stmtCalTags = $pdo->prepare("SELECT DISTINCT tag FROM todos WHERE user_id = ? AND tag IS NOT NULL AND tag != '' ORDER BY tag ASC");
+                $stmtCalTags->execute([$_SESSION['user_id']]);
+                $cal_existing_tags = $stmtCalTags->fetchAll(PDO::FETCH_COLUMN);
+            } catch (\Throwable $e) {}
+            $cal_suggested_tags = array_values(array_unique(array_merge($cal_existing_tags, ['Pekerjaan', 'Proyek', 'Operasional', 'Keuangan', 'Marketing', 'IT / Sistem'])));
+            ?>
+            <form method="POST" class="mb-4 flex-shrink-0 space-y-2">
                 <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
                 <input type="hidden" name="add_todo" value="1">
                 <input type="hidden" name="date" value="<?php echo $selected_date; ?>">
@@ -642,13 +653,27 @@ $day_pct = $day_total > 0 ? round(($day_done / $day_total) * 100) : 0;
                            placeholder="+ Tulis agenda untuk tanggal ini..." 
                            aria-label="Tambah agenda"
                            oninput="handleAgendaInputChange(this)"
-                           class="flex-1 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/30 focus:border-[#1E5CE6] shadow-2xs transition-all placeholder:text-slate-400">
+                           class="flex-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/30 focus:border-[#1E5CE6] shadow-2xs transition-all placeholder:text-slate-400">
                     <button type="submit" id="agendaSubmitBtn" disabled aria-label="Simpan Tugas" 
                             class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-slate-200 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed transition-all">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                     </button>
                 </div>
-                <div class="text-[10px] text-slate-400 dark:text-slate-500 font-medium mt-1.5 flex items-center gap-1">
+                <div class="flex items-center gap-2">
+                    <div class="relative flex-1">
+                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[11px] font-bold">#</span>
+                        <input type="text" name="tag" list="calendarTagSuggestions" maxlength="50"
+                               placeholder="Tag / Kelompok Kanban (opsional)..."
+                               aria-label="Tag kelompok proyek"
+                               class="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-lg pl-6 pr-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/20 focus:border-[#1E5CE6] transition-all placeholder:text-slate-400">
+                        <datalist id="calendarTagSuggestions">
+                            <?php foreach ($cal_suggested_tags as $cTag): ?>
+                            <option value="<?php echo htmlspecialchars($cTag); ?>">
+                            <?php endforeach; ?>
+                        </datalist>
+                    </div>
+                </div>
+                <div class="text-[10px] text-slate-400 dark:text-slate-500 font-medium flex items-center gap-1">
                     <span>💡 Tekan <kbd class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[9px] font-mono">Enter</kbd> untuk menyimpan</span>
                 </div>
             </form>
@@ -683,10 +708,15 @@ $day_pct = $day_total > 0 ? round(($day_done / $day_total) * 100) : 0;
                     <div class="cal-agenda-row p-3.5 rounded-2xl border <?php echo $card_bg; ?>" data-status="<?php echo $is_done ? 'done' : 'pending'; ?>">
                         <div class="flex items-start justify-between gap-3">
                             <div class="flex-1 min-w-0">
-                                <div class="flex items-center gap-2 mb-1.5">
+                                <div class="flex items-center gap-1.5 flex-wrap mb-1.5">
                                     <span class="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md <?php echo $badge_class; ?>">
                                         <?php echo $status_label; ?>
                                     </span>
+                                    <?php if (!empty(trim($todo['tag'] ?? ''))): ?>
+                                    <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">
+                                        # <?php echo htmlspecialchars(trim($todo['tag'])); ?>
+                                    </span>
+                                    <?php endif; ?>
                                 </div>
                                 <p class="text-xs font-bold leading-snug <?php echo $is_done ? 'text-slate-400 dark:text-slate-500 line-through' : 'text-slate-900 dark:text-white'; ?>">
                                     <?php echo htmlspecialchars($todo['title']); ?>

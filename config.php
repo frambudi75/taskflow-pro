@@ -139,8 +139,8 @@ function isAjax() {
     return isset($_SERVER['HTTP_X_REQUESTED_WITH']) && $_SERVER['HTTP_X_REQUESTED_WITH'] === 'XMLHttpRequest';
 }
 
-// Ensure database tables exist (Cached per session to avoid running 8 DDL/metadata queries on every navigation)
-if (empty($_SESSION['tf_db_migrated_v350'])) {
+// Ensure database tables exist (Cached per session to avoid running DDL/metadata queries on every navigation)
+if (empty($_SESSION['tf_db_migrated_v360'])) {
     try {
         $pdo->exec("CREATE TABLE IF NOT EXISTS document_shares (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -202,6 +202,10 @@ if (empty($_SESSION['tf_db_migrated_v350'])) {
         if (empty($checkDesc)) {
             $pdo->exec("ALTER TABLE todos ADD COLUMN description TEXT NULL AFTER priority");
         }
+        $checkTag = $pdo->query("SHOW COLUMNS FROM todos LIKE 'tag'")->fetchAll();
+        if (empty($checkTag)) {
+            $pdo->exec("ALTER TABLE todos ADD COLUMN tag VARCHAR(50) NULL DEFAULT NULL AFTER priority");
+        }
 
         // Ensure todo_checklists table exists for sub-tasks
         $pdo->exec("CREATE TABLE IF NOT EXISTS todo_checklists (
@@ -214,7 +218,7 @@ if (empty($_SESSION['tf_db_migrated_v350'])) {
             INDEX idx_todo_chk (todo_id)
         )");
 
-        $_SESSION['tf_db_migrated_v350'] = true;
+        $_SESSION['tf_db_migrated_v360'] = true;
     } catch (\Throwable $e) {}
 }
 
@@ -285,7 +289,7 @@ function optimizeAndSaveFile($tmpPath, $targetPath, $mimeType, $maxDimension = 2
                             imagefilledrectangle($destImg, 0, 0, $newWidth, $newHeight, $transparent);
                         }
                         imagecopyresampled($destImg, $srcImg, 0, 0, 0, 0, $newWidth, $newHeight, $origWidth, $origHeight);
-                        imagedestroy($srcImg);
+                        unset($srcImg);
                         $srcImg = $destImg;
                     }
 
@@ -304,7 +308,7 @@ function optimizeAndSaveFile($tmpPath, $targetPath, $mimeType, $maxDimension = 2
                         $saved = @imagegif($srcImg, $absTarget);
                     }
 
-                    imagedestroy($srcImg);
+                    unset($srcImg);
                 }
             }
         }
@@ -609,7 +613,7 @@ function sendTelegramNotif($chat_id, $message) {
     $result = curl_exec($ch);
     $error = curl_error($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    unset($ch);
 
     if ($result === false || $http_code !== 200) {
         $log_msg = "Telegram Error (HTTP $http_code): " . ($error ?: $result);

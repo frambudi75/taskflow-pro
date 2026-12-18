@@ -9,13 +9,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
         $title = trim($_POST['title'] ?? '');
         $description = trim($_POST['description'] ?? '');
         $priority = in_array($_POST['priority'] ?? 'medium', ['low', 'medium', 'high']) ? $_POST['priority'] : 'medium';
+        $tag = mb_substr(trim($_POST['tag'] ?? ''), 0, 50);
+        $tag = $tag !== '' ? $tag : null;
         $status = in_array($_POST['status'] ?? 'todo', ['todo', 'in_progress', 'done']) ? $_POST['status'] : 'todo';
         $todo_date = !empty($_POST['todo_date']) ? $_POST['todo_date'] : date('Y-m-d');
         $completed = ($status === 'done') ? 1 : 0;
         
         if ($title) {
-            $stmt = $pdo->prepare("INSERT INTO todos (user_id, title, description, priority, todo_date, completed, status) VALUES (?, ?, ?, ?, ?, ?, ?)");
-            $stmt->execute([$user_id, $title, $description, $priority, $todo_date, $completed, $status]);
+            $stmt = $pdo->prepare("INSERT INTO todos (user_id, title, description, priority, tag, todo_date, completed, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$user_id, $title, $description, $priority, $tag, $todo_date, $completed, $status]);
             $todo_id = $pdo->lastInsertId();
             logActivity("Menambahkan tugas ke papan Kanban: " . $title, "todo", $todo_id);
         }
@@ -31,13 +33,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_task_details']
         $title = trim($_POST['title'] ?? '');
         $description = trim($_POST['description'] ?? '');
         $priority = in_array($_POST['priority'] ?? 'medium', ['low', 'medium', 'high']) ? $_POST['priority'] : 'medium';
+        $tag = mb_substr(trim($_POST['tag'] ?? ''), 0, 50);
+        $tag = $tag !== '' ? $tag : null;
         $status = in_array($_POST['status'] ?? 'todo', ['todo', 'in_progress', 'done']) ? $_POST['status'] : 'todo';
         $todo_date = !empty($_POST['todo_date']) ? $_POST['todo_date'] : date('Y-m-d');
         $completed = ($status === 'done') ? 1 : 0;
 
         if ($title) {
-            $stmt = $pdo->prepare("UPDATE todos SET title = ?, description = ?, priority = ?, status = ?, completed = ?, todo_date = ? WHERE id = ? AND user_id = ?");
-            $stmt->execute([$title, $description, $priority, $status, $completed, $todo_date, $todo_id, $user_id]);
+            $stmt = $pdo->prepare("UPDATE todos SET title = ?, description = ?, priority = ?, tag = ?, status = ?, completed = ?, todo_date = ? WHERE id = ? AND user_id = ?");
+            $stmt->execute([$title, $description, $priority, $tag, $status, $completed, $todo_date, $todo_id, $user_id]);
             logActivity("Memperbarui detail tugas #" . $todo_id . " (" . $title . ")", "todo", $todo_id);
         }
 
@@ -152,6 +156,34 @@ try {
     $stmtDoc->execute([$user_id]);
     $user_documents = $stmtDoc->fetchAll(PDO::FETCH_ASSOC);
 } catch(Exception $e) {}
+
+// Tag color helper (deterministic per tag name, crisp in Light & Dark Mode)
+function getTagPillClass($tag) {
+    $palettes = [
+        'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/80',
+        'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/80',
+        'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800/80',
+        'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/80',
+        'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800/80',
+        'bg-fuchsia-50 dark:bg-fuchsia-950/60 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-200 dark:border-fuchsia-800/80',
+        'bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800/80',
+    ];
+    return $palettes[abs(crc32(mb_strtolower(trim($tag)))) % count($palettes)];
+}
+
+// Collect unique tags & counts for grouping filter chips
+$tag_counts = [];
+$untagged_count = 0;
+foreach ($all_todos as $t) {
+    $tTag = trim($t['tag'] ?? '');
+    if ($tTag !== '') {
+        $tag_counts[$tTag] = ($tag_counts[$tTag] ?? 0) + 1;
+    } else {
+        $untagged_count++;
+    }
+}
+ksort($tag_counts, SORT_NATURAL | SORT_FLAG_CASE);
+$suggested_tags = array_values(array_unique(array_merge(array_keys($tag_counts), ['Pekerjaan', 'Proyek', 'Operasional', 'Keuangan', 'Marketing', 'IT / Sistem'])));
 
 // Priority helper
 function getPriorityPill($priority) {
@@ -332,27 +364,53 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
         </div>
     </div>
 
-    <!-- Filter & Pagination Bar -->
-    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 p-4 rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 shadow-xs">
-        <div class="flex items-center gap-3">
-            <div class="relative w-full sm:w-80">
-                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-                <input type="text" id="kanbanSearchInput" placeholder="Cari kartu tugas di papan..." oninput="filterKanban(this.value)"
-                       class="pl-9 pr-4 py-2 text-xs font-bold w-full rounded-xl text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/20 focus:bg-white dark:focus:bg-slate-800 focus:border-[#1E5CE6] transition-all placeholder:text-slate-400">
+    <!-- Filter & Grouping Bar -->
+    <div class="flex flex-col gap-3 p-4 rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 shadow-xs">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="relative w-full sm:w-80">
+                    <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                    <input type="text" id="kanbanSearchInput" placeholder="Cari tugas atau tag kelompok..." oninput="filterKanban(this.value)"
+                           class="pl-9 pr-4 py-2 text-xs font-bold w-full rounded-xl text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/20 focus:bg-white dark:focus:bg-slate-800 focus:border-[#1E5CE6] transition-all placeholder:text-slate-400">
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3 justify-end">
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    <span>Tampilan per kolom:</span>
+                    <select id="kanbanPageSizeSelect" onchange="changeKanbanPageSize(this.value)" 
+                            class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer">
+                        <option value="5" selected>5 Tugas</option>
+                        <option value="10">10 Tugas</option>
+                        <option value="20">20 Tugas</option>
+                        <option value="999">Semua</option>
+                    </select>
+                </label>
             </div>
         </div>
 
-        <div class="flex items-center gap-3 justify-end">
-            <label class="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                <span>Tampilan per kolom:</span>
-                <select id="kanbanPageSizeSelect" onchange="changeKanbanPageSize(this.value)" 
-                        class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer">
-                    <option value="5" selected>5 Tugas</option>
-                    <option value="10">10 Tugas</option>
-                    <option value="20">20 Tugas</option>
-                    <option value="999">Semua</option>
-                </select>
-            </label>
+        <!-- Tag Grouping Chips -->
+        <div class="flex items-center gap-2 flex-wrap pt-2 border-t border-slate-100 dark:border-slate-800/80" id="kanbanTagFilterBar">
+            <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1 mr-1">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                Kelompok Tag:
+            </span>
+            <button type="button" onclick="filterKanbanByTag('__all__', this)" data-tag-btn="__all__"
+                    class="kanban-tag-chip px-3 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer bg-[#1E5CE6] text-white border-[#1E5CE6] shadow-xs">
+                Semua (<?php echo $total_tasks; ?>)
+            </button>
+            <?php foreach ($tag_counts as $tName => $tCount): ?>
+            <button type="button" onclick="filterKanbanByTag('<?php echo htmlspecialchars(strtolower($tName), ENT_QUOTES); ?>', this)" data-tag-btn="<?php echo htmlspecialchars(strtolower($tName)); ?>"
+                    class="kanban-tag-chip px-3 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#1E5CE6]/50">
+                # <?php echo htmlspecialchars($tName); ?> <span class="opacity-70 font-mono">(<?php echo $tCount; ?>)</span>
+            </button>
+            <?php endforeach; ?>
+            <?php if ($untagged_count > 0 && !empty($tag_counts)): ?>
+            <button type="button" onclick="filterKanbanByTag('__none__', this)" data-tag-btn="__none__"
+                    class="kanban-tag-chip px-3 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-400">
+                Tanpa Tag <span class="opacity-70 font-mono">(<?php echo $untagged_count; ?>)</span>
+            </button>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -402,12 +460,14 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
                     $done_chk     = count(array_filter($todo_chks, fn($c) => !empty($c['is_completed'])));
                     $chk_pct      = $total_chk > 0 ? round(($done_chk / $total_chk) * 100) : 0;
                     $priorityPill = getPriorityPill($todo['priority'] ?? 'medium');
+                    $task_tag     = trim($todo['tag'] ?? '');
                     $has_desc     = !empty(trim($todo['description'] ?? ''));
                     $task_payload = htmlspecialchars(json_encode([
                         'id'          => $todo['id'],
                         'title'       => $todo['title'],
                         'description' => $todo['description'] ?? '',
                         'priority'    => $todo['priority'] ?? 'medium',
+                        'tag'         => $task_tag,
                         'status'      => $cid,
                         'status_label'=> $cdata['title'],
                         'todo_date'   => $todo['todo_date'],
@@ -422,14 +482,22 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
                      ondragend="kanbanDragEnd(event)"
                      id="todo-<?php echo $todo['id']; ?>"
                      data-lane="<?php echo $cid; ?>"
+                     data-tag="<?php echo htmlspecialchars(strtolower($task_tag)); ?>"
                      data-title="<?php echo strtolower(htmlspecialchars($todo['title'])); ?>">
                     
-                    <!-- Top Meta Row: Priority Badge + Checklist Indicator -->
-                    <div class="flex items-center justify-between gap-2 mb-2">
-                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-black border <?php echo $priorityPill['class']; ?>">
-                            <span class="w-1.5 h-1.5 rounded-full <?php echo $priorityPill['dot']; ?>"></span>
-                            <?php echo $priorityPill['label']; ?>
-                        </span>
+                    <!-- Top Meta Row: Priority Badge + Tag Pill + Checklist Indicator -->
+                    <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-black border <?php echo $priorityPill['class']; ?>">
+                                <span class="w-1.5 h-1.5 rounded-full <?php echo $priorityPill['dot']; ?>"></span>
+                                <?php echo $priorityPill['label']; ?>
+                            </span>
+                            <?php if ($task_tag !== ''): ?>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border <?php echo getTagPillClass($task_tag); ?>">
+                                # <?php echo htmlspecialchars($task_tag); ?>
+                            </span>
+                            <?php endif; ?>
+                        </div>
 
                         <?php if ($total_chk > 0): ?>
                         <span class="inline-flex items-center gap-1 text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
@@ -538,6 +606,13 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
     </form>
 </div>
 
+    <!-- Tag Suggestions Datalist -->
+    <datalist id="kanbanTagSuggestions">
+        <?php foreach ($suggested_tags as $sTag): ?>
+        <option value="<?php echo htmlspecialchars($sTag); ?>">
+        <?php endforeach; ?>
+    </datalist>
+
 <!-- ============================================================== -->
 <!-- QUICK ADD TASK MODAL -->
 <!-- ============================================================== -->
@@ -573,6 +648,12 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
                 <label class="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5">Catatan / Deskripsi Singkat</label>
                 <textarea name="description" rows="2" placeholder="Detail atau instruksi spesifik untuk tugas ini..."
                           class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/20 focus:bg-white dark:focus:bg-slate-800 focus:border-[#1E5CE6] transition-all placeholder:text-slate-400"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5">Tag / Kelompok Proyek <span class="text-slate-400 font-normal normal-case">(Opsional)</span></label>
+                <input type="text" name="tag" list="kanbanTagSuggestions" maxlength="50" placeholder="Contoh: Proyek Web, Keuangan, Operasional..."
+                       class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/20 focus:bg-white dark:focus:bg-slate-800 focus:border-[#1E5CE6] transition-all placeholder:text-slate-400">
             </div>
 
             <div class="grid grid-cols-3 gap-2.5">
@@ -717,6 +798,13 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
                         </select>
                     </div>
 
+                    <!-- Tag / Group Selector -->
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Tag / Kelompok</label>
+                        <input type="text" name="tag" id="detailTagInput" list="kanbanTagSuggestions" maxlength="50" placeholder="Pilih atau ketik tag..."
+                               class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#1E5CE6]/30 placeholder:text-slate-400">
+                    </div>
+
                     <!-- Due Date Picker -->
                     <div>
                         <label class="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Tenggat Waktu</label>
@@ -779,6 +867,7 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
             document.getElementById('detailDescInput').value = payload.description || '';
             document.getElementById('detailStatusSelect').value = payload.status || 'todo';
             document.getElementById('detailPrioritySelect').value = payload.priority || 'medium';
+            document.getElementById('detailTagInput').value = payload.tag || '';
             document.getElementById('detailDateInput').value = payload.todo_date || '';
 
             // Status badge in header
@@ -987,6 +1076,7 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
     const lanePages = { todo: 1, in_progress: 1, done: 1 };
     let kanbanPageSize = 5;
     let kanbanSearchQuery = '';
+    let kanbanActiveTag = '__all__';
 
     window.changeKanbanPageSize = function(size) {
         kanbanPageSize = parseInt(size, 10) || 5;
@@ -998,6 +1088,21 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
 
     window.filterKanban = function(query) {
         kanbanSearchQuery = (query || '').toLowerCase().trim();
+        lanes.forEach(lane => {
+            lanePages[lane] = 1;
+            paginateKanbanLane(lane);
+        });
+    };
+
+    window.filterKanbanByTag = function(tagKey, btnEl) {
+        kanbanActiveTag = tagKey || '__all__';
+        document.querySelectorAll('.kanban-tag-chip').forEach(btn => {
+            if (btn === btnEl) {
+                btn.className = 'kanban-tag-chip px-3 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer bg-[#1E5CE6] text-white border-[#1E5CE6] shadow-xs';
+            } else {
+                btn.className = 'kanban-tag-chip px-3 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#1E5CE6]/50';
+            }
+        });
         lanes.forEach(lane => {
             lanePages[lane] = 1;
             paginateKanbanLane(lane);
@@ -1024,17 +1129,25 @@ $overall_pct = $total_tasks > 0 ? round(($done_tasks / $total_tasks) * 100) : 0;
         const emptyEl = document.getElementById('empty-lane-' + lane);
         const indicator = document.getElementById('lane-indicator-' + lane);
         const countText = document.getElementById('lane-count-' + lane);
+        const badgeCount = document.getElementById('badge-count-' + lane);
         const prevBtn = document.getElementById('prev-btn-' + lane);
         const nextBtn = document.getElementById('next-btn-' + lane);
 
-        // Filter cards by search
+        // Filter cards by search & active tag group
         const matchedCards = cards.filter(card => {
+            const cardTag = (card.dataset.tag || '').trim();
+            if (kanbanActiveTag === '__none__' && cardTag !== '') return false;
+            if (kanbanActiveTag !== '__all__' && kanbanActiveTag !== '__none__' && cardTag !== kanbanActiveTag) return false;
+
             if (!kanbanSearchQuery) return true;
             const title = card.dataset.title || '';
-            return title.includes(kanbanSearchQuery);
+            return title.includes(kanbanSearchQuery) || cardTag.includes(kanbanSearchQuery);
         });
 
         const totalMatched = matchedCards.length;
+        if (badgeCount) {
+            badgeCount.textContent = totalMatched;
+        }
         const totalPages = Math.max(1, Math.ceil(totalMatched / kanbanPageSize));
 
         if (lanePages[lane] > totalPages) {

@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
     $response = curl_exec($ch);
     $curlErr = curl_error($ch);
-    curl_close($ch);
+    unset($ch);
 
     if ($curlErr) {
         echo json_encode(['success' => false, 'message' => 'Gagal menghubungi server Telegram: ' . $curlErr]);
@@ -149,7 +149,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['action'])) {
                         $finfo = finfo_open(FILEINFO_MIME_TYPE);
                         if ($finfo) {
                             $mime_type = finfo_file($finfo, $tmp_name) ?: 'image/png';
-                            finfo_close($finfo);
+                            unset($finfo);
                         }
                     } elseif (function_exists('mime_content_type')) {
                         $mime_type = mime_content_type($tmp_name) ?: 'image/png';

@@ -127,6 +127,7 @@ CREATE TABLE `todos` (
   `completed` tinyint(1) DEFAULT 0,
   `status` varchar(20) DEFAULT 'todo',
   `priority` varchar(20) NOT NULL DEFAULT 'medium',
+  `tag` varchar(50) DEFAULT NULL,
   `description` text DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
